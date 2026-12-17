@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: lkd-build-dependencias-5-java
+  # Spring Boot 4: as propriedades de conexão saíram de spring.data.mongodb.* e foram para spring.mongodb.*
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/lkd}
+  data:
+    mongodb:
+      # O schema é o mesmo para Java e .NET: nenhum dos apps cria índices sozinho.
+      auto-index-creation: false
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    mapper:
+      # Ordem das propriedades = ordem de declaração do record (igual ao System.Text.Json). Só estética.
+      sort-properties-alphabetically: false
+
+# Swagger/OpenAPI (padrão da série): mesmas rotas do repo .NET, habilitado sempre.
+springdoc:
+  api-docs:
+    path: /openapi/v1.json
+  swagger-ui:
+    path: /swagger
+  # Sem isto as respostas aparecem como "*/*" no documento (os controllers não declaram "produces").
+  default-produces-media-type: application/json
+
+app:
+  # Chave exigida em POST/PUT/DELETE (header X-Api-Key). Sobrescreva com a env APP_API_KEY.
+  api-key: ${APP_API_KEY:lkd-demo-key}
+
+management:
+  endpoints:
+    web:
+      # Peça 4: o padrão é /actuator. Mudou só para a rota do SBOM ser a mesma do repo .NET
+      # (GET /api/build/sbom/application). O BuildController usa o mesmo prefixo, e convivem bem porque só o "sbom"
+      # está exposto: o Actuator também tem um endpoint "info", que disputaria o /api/build/info.
+      base-path: /api/build
+      exposure:
+        include: sbom
+      discovery:
+        # Sem a página de links do Actuator em GET /api/build.
+        enabled: false
+
+logging:
+  pattern:
+    # %X{correlationId} lê o MDC preenchido pelo CorrelationIdFilter
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%X{correlationId:--}] %-45.45logger{44} : %m%n"
+  level:
+    root: INFO

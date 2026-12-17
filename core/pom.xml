@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Herança: groupId, versão, propriedades, dependencyManagement e plugins vêm do ../pom.xml. -->
+    <parent>
+        <groupId>br.com.leaosomogyi.lkd</groupId>
+        <artifactId>lkd-build-dependencias-5-java-parent</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>lkd-build-core</artifactId>
+    <name>lkd-build-core</name>
+    <description>Grafo de dependências e verificação do lock: Java puro, sem dependências de runtime</description>
+
+    <!-- ZERO dependências de runtime. scope=test não chega a quem usa a biblioteca (no .NET, isso seria o projeto de
+         testes separado). Sem <version>: o BOM do Boot decide. -->
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

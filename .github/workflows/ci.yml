@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "ci/**", "feat/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    name: Build + testes (Java 25 / Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: mvn verify (compila, testa, gera o SBOM e confere o lock)
+        run: mvn -B -ntp -Dbuild.commit="$GITHUB_SHA" verify
+
+      # Só quando algo falhou. É assim que se aceita um lock novo pelo CI: copie o conteúdo para o caminho indicado.
+      - name: Lock que o CI geraria
+        if: failure()
+        run: |
+          # Se o build morreu antes dos testes (ex.: enforcer), tenta de novo sem as regras, para o ciclo mostrar tudo.
+          if [ ! -f api/target/dependencies.lock ]; then
+            mvn -B -ntp -Denforcer.skip=true -Dmaven.test.failure.ignore=true verify || true
+          fi
+          echo "-----BEGIN api/dependencies.lock-----"
+          cat api/target/dependencies.lock || true
+          echo "-----END api/dependencies.lock-----"
+      - name: Relatórios de teste
+        if: failure()
+        run: for f in */target/surefire-reports/*.txt; do echo "== $f"; cat "$f"; done
+
+      # Daqui para baixo, !cancelled(): um ciclo mostra todos os problemas, não só o primeiro.
+      - name: Resumo do SBOM (dependências, bibliotecas no jar e camadas)
+        if: ${{ !cancelled() }}
+        run: |
+          jq '{specVersion, componentes: (.components | length), raiz: .metadata.component["bom-ref"]}' api/target/classes/META-INF/sbom/application.cdx.json || true
+          echo "jars em BOOT-INF/lib: $(jar tf api/target/app.jar | grep -c '^BOOT-INF/lib/.*\.jar$' || true)"
+          java -Djarmode=tools -jar api/target/app.jar list-layers || true
+      - name: Conflito de versões (demos/conflito)
+        if: ${{ !cancelled() }}
+        run: ./demos/conflito/run.sh
+      - name: Auditoria de vulnerabilidades (OSV.dev)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: ./scripts/audit.sh
+      - name: Build reprodutível (dois builds, mesmo SHA-256)
+        if: ${{ !cancelled() }}
+        run: ./scripts/reproducible.sh
+
+  docker-smoke:
+    name: Docker Compose + smoke test
+    runs-on: ubuntu-latest
+    needs: build-test
+    # Roda mesmo com o build-test vermelho, para revelar problemas da imagem no mesmo ciclo.
+    if: ${{ !cancelled() }}
+    timeout-minutes: 20
+    env:
+      SOURCE_COMMIT: ${{ github.sha }}
+      EXPECTED_COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Subir mongo + app
+        run: docker compose up --build -d --wait mongo app
+      - name: Smoke test do contrato HTTP
+        run: BASE_URL=http://localhost:8081 ./scripts/smoke.sh
+      - name: Coletor de lixo (o G1 é fixado no Dockerfile)
+        if: ${{ !cancelled() }}
+        run: |
+          docker compose logs app --no-color | grep 'Memory: max heap' | tee gc.txt
+          grep -q 'G1 Young Generation' gc.txt
+      - name: Documento gravado no Mongo
+        run: docker compose exec -T mongo mongosh lkd --quiet --eval 'printjson(db.products.find().limit(3).toArray())'
+      - name: Tamanho e camadas da imagem
+        if: ${{ !cancelled() }}
+        run: |
+          docker image inspect -f '{{.Size}} bytes' lkd-build-dependencias-5-java:local
+          docker history --format '{{.Size}}\t{{.CreatedBy}}' lkd-build-dependencias-5-java:local | head -12
+      - name: Logs do app
+        if: always()
+        run: docker compose logs app --no-color | tail -200
+      - name: Derrubar
+        if: always()
+        run: docker compose down -v
+
+  build-bench:
+    name: Tempo de build (1 rodada, só informativo)
+    runs-on: ubuntu-latest
+    needs: build-test
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: build-bench
+        run: RUNS=1 ./scripts/build-bench.sh
+      - name: Resultado
+        if: always()
+        run: cat perf/results/build-spring-boot-4.json || true

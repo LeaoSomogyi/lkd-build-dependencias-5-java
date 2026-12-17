@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>br.com.leaosomogyi.lkd</groupId>
+        <artifactId>lkd-build-dependencias-5-java-parent</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>lkd-build-dependencias-5-java</artifactId>
+    <!-- Vira o "name" do /api/build/info (BuildProperties#getName) e o path[0] do /why. -->
+    <name>lkd-build-dependencias-5-java</name>
+    <description>App web do post #5: de que o seu app é feito?</description>
+
+    <!-- São estas as dependências DIRETAS que o /api/build/dependencies conta. Cada "starter" é um pacote sem código:
+         só uma lista de outras dependências. Todo o resto da resposta vem de carona (transitivas). -->
+    <dependencies>
+        <!-- Nosso módulo (no .NET: ProjectReference) -->
+        <dependency>
+            <groupId>br.com.leaosomogyi.lkd</groupId>
+            <artifactId>lkd-build-core</artifactId>
+        </dependency>
+
+        <!-- Spring MVC (servlet) + Tomcat embarcado + Jackson 3: o framework vai DENTRO do jar -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- Spring Data MongoDB (driver síncrono, MongoTemplate) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
+        <!-- Bean Validation (Hibernate Validator) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <!-- Peça 4: o endpoint que serve o SBOM -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Swagger UI + OpenAPI. Fora do BOM do Boot: a versão está no dependencyManagement do agregador -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+
+        <!-- Testes (JUnit, AssertJ, Mockito): não entram no jar nem no SBOM -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- Nome fixo do jar para simplificar o Dockerfile -->
+        <finalName>app</finalName>
+        <plugins>
+            <!-- repackage (declarado no parent): transforma o jar comum no jar executável, com as bibliotecas dentro.
+                 build-info (nosso): grava META-INF/build-info.properties, que vira o bean BuildProperties (peça 1).
+                 Alternativa: o git-commit-id-maven-plugin, também gerenciado pelo parent, leria o commit direto do .git.
+                 Não usamos porque o .git não entra no contexto do Docker: passar por fora funciona igual nos dois. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                        <configuration>
+                            <additionalProperties>
+                                <commit>${build.commit}</commit>
+                            </additionalProperties>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Peça 4: o SBOM inteiro é ESTA declaração. Versão, fase (generate-resources), formato JSON e destino
+                 (META-INF/sbom/application.cdx.json) já estão no parent do Boot.
+                 PEGADINHA: o plugin pula, com um simples INFO, módulos com maven.deploy.skip=true. -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+            </plugin>
+
+            <!-- Peça 5 (à mão): leva o lock para dentro do jar. Uma execução à parte, em vez de um <resource>, porque
+                 declarar <resources> aqui APAGARIA os do parent (o filho substitui a lista, não soma).
+                 Se o arquivo não existir, nada é copiado e o build segue: quem reclama é o DependencyLockTest. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>embed-dependencies-lock</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/META-INF/lkd</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}</directory>
+                                    <includes>
+                                        <include>dependencies.lock</include>
+                                    </includes>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- O Mockito se anexa como agente em tempo de execução; desde o JDK 21 isso gera
+                         warning (JEP 451). A flag deixa explícito que é intencional nos testes. -->
+                    <argLine>-XX:+EnableDynamicAgentLoading</argLine>
+                    <systemPropertyVariables>
+                        <lock.update>${lock.update}</lock.update>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

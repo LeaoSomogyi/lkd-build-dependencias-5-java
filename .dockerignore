@@ -1,0 +1,17 @@
+# Só os pom.xml, os fontes e o dependencies.lock interessam ao build
+**/target/
+.git/
+.gitignore
+.github/
+.idea/
+.vscode/
+*.iml
+**/*.md
+LICENSE
+demos/
+perf/
+scripts/
+docker-compose.yml
+Dockerfile
+.dockerignore
+.DS_Store

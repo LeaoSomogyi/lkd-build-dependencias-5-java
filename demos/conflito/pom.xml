@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Peça 6: conflito de versões. Projeto à parte, fora do agregador e sem o parent do Boot, para ver o Maven "puro".
+
+      demo-conflito ─> bson 5.5.0                              (pedido direto, antigo)
+                  └──> mongodb-driver-sync 5.5.1 ─> bson 5.5.1 (o driver quer a mais nova)
+
+    Regra do Maven: "a mais próxima vence". O bson direto está a 1 passo e o do driver a 2: fica a 5.5.0, SEM aviso
+    nenhum. O driver vai rodar com uma versão mais antiga do que a que ele pediu.
+    No .NET, o mesmo conflito é o erro NU1605 (downgrade) logo no restore, por padrão.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>br.com.leaosomogyi.lkd</groupId>
+    <artifactId>demo-conflito</artifactId>
+    <version>1.0.0</version>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>bson</artifactId>
+            <version>5.5.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+    </dependencies>
+
+    <profiles>
+        <!-- mvn -Pestrito validate: a mesma regra que o agregador do app liga sempre. -->
+        <profile>
+            <id>estrito</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.6.3</version> <!-- sem parent, sem versão gerenciada -->
+                        <executions>
+                            <execution>
+                                <id>sem-downgrade</id>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireUpperBoundDeps/>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

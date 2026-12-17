@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    AGREGADOR: não gera código, só junta os módulos (<modules>) e guarda o que é comum aos dois.
+    No .NET este papel é dividido entre o .sln (lista de projetos), o Directory.Build.props (propriedades comuns) e o
+    Directory.Packages.props (versões centralizadas, CPM).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- O parent traz duas coisas:
+         1. a LISTA CURADA (spring-boot-dependencies): versões de centenas de bibliotecas testadas juntas. É por isso que
+            quase nenhuma <dependency> deste projeto tem <version>;
+         2. a configuração dos plugins (<pluginManagement>): compilador, testes, repackage, SBOM. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/> <!-- busca o parent no repositório remoto -->
+    </parent>
+
+    <groupId>br.com.leaosomogyi.lkd</groupId>
+    <artifactId>lkd-build-dependencias-5-java-parent</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>lkd-build-dependencias-5-java-parent</name>
+    <description>Build e dependências com Maven e Spring Boot 4 - série ASP.NET Core vs Spring Boot</description>
+
+    <licenses>
+        <license>
+            <name>MIT</name>
+            <url>https://opensource.org/licenses/MIT</url>
+        </license>
+    </licenses>
+
+    <modules>
+        <module>core</module>
+        <module>api</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <springdoc.version>3.2.1</springdoc.version>
+        <!-- Build reprodutível (peça 8): data FIXA para as entradas do jar, o build-info e o SBOM. Sem esta linha, dois
+             builds do mesmo commit geram jars com SHA-256 diferentes. Mude ao lançar uma versão nova.
+             No .NET o equivalente (Deterministic=true) já é o padrão. -->
+        <project.build.outputTimestamp>2026-12-18T00:00:00Z</project.build.outputTimestamp>
+        <!-- Peça 1: sobrescreva com -Dbuild.commit=$(git rev-parse HEAD). O Docker e o CI fazem isso. -->
+        <build.commit>unknown</build.commit>
+        <!-- Peça 5: -Dlock.update=true regrava o api/dependencies.lock em vez de quebrar o build. -->
+        <lock.update>false</lock.update>
+    </properties>
+
+    <!-- dependencyManagement NÃO adiciona dependência nenhuma: só diz "se alguém pedir X, a versão é esta", inclusive
+         para as transitivas. É o par do Directory.Packages.props (CPM) do NuGet. Aqui só entra o que está FORA do BOM
+         do Boot: o springdoc e o nosso módulo core. -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>br.com.leaosomogyi.lkd</groupId>
+                <artifactId>lkd-build-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <!-- O spring-boot-maven-plugin NÃO está aqui de propósito. Declarado no agregador, ele rodaria o repackage
+                 também no core: as classes iriam para BOOT-INF/classes e o api não as encontraria mais. Ele fica só no
+                 api/pom.xml. -->
+
+            <!-- Regras do build, conferidas na PRIMEIRA fase (validate), em todos os módulos. A versão do plugin vem do
+                 parent. No .NET: global.json (versão do SDK) e NU1605 (downgrade), que já vêm ligados. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>build-rules</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireMavenVersion>
+                                    <version>[3.9,)</version>
+                                </requireMavenVersion>
+                                <requireJavaVersion>
+                                    <version>[25,)</version>
+                                </requireJavaVersion>
+                                <!-- Quebra se a versão escolhida pelo Maven for MENOR que a pedida por alguém da
+                                     árvore (a "mais próxima vence" rebaixa em silêncio; ver demos/conflito). -->
+                                <requireUpperBoundDeps>
+                                    <excludes>
+                                        <!-- Exceções CONSCIENTES, todas pelo mesmo motivo: o swagger-core 3.0.0 (vem do
+                                             springdoc 3.2.1) pede o Jackson 3.2.3 e as anotações 2.22, e o BOM do
+                                             Boot 4.2.0 rebaixa para a linha 3.1.x/2.21, porque o time do Spring só
+                                             adota as versões LTS do Jackson. Confiamos na lista curada: o springdoc
+                                             3.2.1 é compilado contra este mesmo BOM, e o OpenApiTest cobre o uso.
+                                             Reavaliar a cada atualização do Boot ou do springdoc. -->
+                                        <exclude>tools.jackson.core:jackson-databind</exclude>
+                                        <exclude>tools.jackson.dataformat:jackson-dataformat-yaml</exclude>
+                                        <exclude>com.fasterxml.jackson.core:jackson-annotations</exclude>
+                                    </excludes>
+                                </requireUpperBoundDeps>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
