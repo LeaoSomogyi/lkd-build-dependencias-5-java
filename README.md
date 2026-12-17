@@ -584,9 +584,12 @@ também, e não só a velocidade de cada ferramenta.
 
 | Stack | req/s (mín–máx) | p50 | p95 | p99 (mín–máx) |
 |---|---|---|---|---|
-| Spring Boot 4 | 15.756 (14.959–17.173) | 0,54 ms | 2,73 ms | 64,83 ms (62,14–67,06) |
+| Spring Boot 4 | 24.232 (23.018–26.433) | 0,54 ms | 2,73 ms | 64,83 ms (62,14–67,06) |
 
 Medianas das rodadas 2 a 5 (a 1 é warmup), 5 rodadas por stack alternando a ordem, `down -v` entre rodadas, 17/12/2026, Apple M5, Docker 29.9.3, k6 v2.4.0, 2 CPUs e 1 GB por app, Java 25 (G1) e .NET 10.0.16. Cenário `app` (50 VUs, 30 s).
+
+> **Como o req/s foi calculado:** requisições do cenário `app` ÷ 30 s. O `rate` que o k6 mostra no resumo (15.756) é menor porque
+> ele divide pela duração do teste inteiro (46 s), que inclui o cenário `sbom`.
 
 ---
 
