@@ -201,8 +201,10 @@ SOURCE_COMMIT=$(git rev-parse HEAD) docker compose up --build -d --wait mongo ap
 BASE_URL=http://localhost:8081 EXPECTED_COMMIT=$(git rev-parse HEAD) ./scripts/smoke.sh
 ```
 
-**O que o CI mediu neste app:** `total` _(conferir no CI)_ pacotes em execução, 5 diretos; SBOM com _(conferir no CI)_
-componentes e _(conferir no CI)_ bytes; caminho do `bson`: _(conferir no CI)_.
+**O que o CI mediu neste app:** `total` 82 pacotes em execução, 5 diretos; SBOM com 83
+componentes (os 82 + o nosso `core`) e 214.293 bytes; caminho do `logback-classic`: app → `spring-boot-starter-actuator` →
+`spring-boot-starter` → `spring-boot-starter-logging` → `logback-classic`. No repo .NET, o mesmo CI contou 10 pacotes (4
+diretos) e um SBOM de 4.754 bytes: lá o ASP.NET Core mora no runtime compartilhado, não na lista.
 
 ---
 
@@ -307,8 +309,8 @@ demo-conflito ─> bson 5.5.0                               (direto, antigo)
 
 O agregador liga o `requireUpperBoundDeps` para os dois módulos, e ele tem o que dizer sobre este projeto. O
 `swagger-core` 3.0.0 (que vem do springdoc 3.2.1) pede o **Jackson 3.2.3** e as **anotações 2.22**; o BOM do Boot 4.2.0
-**rebaixa** para a **3.1.8** e a **2.21** (no log do build: `Ignoring requireUpperBoundDeps in ...`,
-_(conferir no CI)_). Não é descuido: o
+**rebaixa** para a **3.1.8** e a **2.21** (no log do build: `Ignoring requireUpperBoundDeps in ...`, uma
+linha para cada um dos três, confirmadas no CI). Não é descuido: o
 [arquivo de versões do Boot](https://github.com/spring-projects/spring-boot/blob/v4.2.0/platform/spring-boot-dependencies/build.gradle)
 proíbe a linha 3.2 do Jackson com o motivo escrito, "*it is not LTS*". É a lista curada trabalhando.
 
@@ -389,7 +391,8 @@ mvn -B verify && ./scripts/audit.sh            # informa
 
 No CI ele é só informativo: num repo de estudo, um CVE novo quebraria o build sozinho, sem ninguém ter mexido em nada. Num
 projeto de trabalho, as opções usuais são o [OWASP dependency-check](https://owasp.org/www-project-dependency-check/) no
-build e o **Dependabot** no repositório. Resultado no CI de hoje: _(conferir no CI)_.
+build e o **Dependabot** no repositório. Resultado no CI de 17/12/2026:
+`Nenhuma vulnerabilidade conhecida em 82 pacotes.`
 
 ---
 
@@ -402,8 +405,8 @@ build. Uma propriedade resolve, e o `build-info`, o plugin do SBOM e o repackage
 <project.build.outputTimestamp>2026-12-18T00:00:00Z</project.build.outputTimestamp>
 ```
 
-O CI compila duas vezes do zero e compara ([`scripts/reproducible.sh`](scripts/reproducible.sh)). SHA-256 do `app.jar`:
-_(conferir no CI)_. No .NET, `Deterministic=true` já é o padrão.
+O CI compila duas vezes do zero e compara ([`scripts/reproducible.sh`](scripts/reproducible.sh)). No CI, os
+dois jars saíram com o mesmo SHA-256 (o passo imprime os dois e falha se diferirem). No .NET, `Deterministic=true` já é o padrão.
 
 **Camadas.** O jar do Spring Boot leva o framework junto, mas a imagem não precisa reenviá-lo a cada deploy. O `Dockerfile`
 separa o jar com a ferramenta embutida nele e faz um `COPY` por camada, da que menos muda para a que mais muda:
@@ -415,8 +418,8 @@ separa o jar com a ferramenta embutida nele e faz um `COPY` por camada, da que m
 | `snapshot-dependencies` | dependências `SNAPSHOT` (não há) | a cada snapshot |
 | `application` | `app.jar` (nosso código, SBOM, build-info, lock) e o `lkd-build-core` | a cada commit |
 
-Tamanhos no CI: camada `dependencies` _(conferir no CI)_, camada `application` _(conferir no CI)_, imagem final
-_(conferir no CI)_.
+Tamanhos no CI: camada `dependencies` 35,4 MB, camada `application` 139 kB. Imagem final: 149 MB
+(`docker image inspect`). Um deploy que só muda o nosso código reenvia os 139 kB.
 
 ---
 
@@ -437,7 +440,7 @@ _(conferir no CI)_.
    `Accept: application/vnd.cyclonedx+json` dá **406** (há um teste para isso).
 6. **O SBOM conta mais do que o jar.** Os starters estão no SBOM, mas o `repackage` **não** os coloca em `BOOT-INF/lib`: o
    manifesto deles diz `Spring-Boot-Jar-Type: dependencies-starter` e não há classe nenhuma lá dentro. Por isso o `libraries`
-   do build-bench é menor que o `total` do endpoint (_(conferir no CI)_ x _(conferir no CI)_).
+   do build-bench é menor que o `total` do endpoint (72 x 82 no CI; com o nosso `core`, são 73 jars).
 7. **Use `mvn verify`, não `mvn test`.** Até a fase `test`, o `core` ainda é uma pasta (`core/target/classes`), não um jar: o
    SBOM sai sem o hash dele. E numa IDE, num checkout limpo, o SBOM nem existe: o app se recusa a subir, com a explicação.
 8. **`mvn -pl api` sozinho não funciona** num checkout limpo: o `core` não está em repositório nenhum. Use
@@ -554,7 +557,7 @@ NÃO é benchmark definitivo de Java vs .NET. Rode na mesma máquina, um app por
 **O container usa o G1 explicitamente** (`-XX:+UseG1GC` no [`Dockerfile`](Dockerfile)), a partir deste post: com 2 CPUs e 1 GB,
 a JVM escolheria o SerialGC sozinha. A medição que motivou a mudança está em
 [`posts/04-mapeamento`](https://github.com/LeaoSomogyi/lkd-java-vs-net-posts/tree/main/posts/04-mapeamento). O app loga a
-escolha no startup: _(conferir no CI)_.
+escolha no startup. No CI: `max heap = 805306368 bytes (768 MiB), GC = [G1 Young Generation, G1 Concurrent GC, G1 Old Generation]`.
 
 ### build-bench: quanto tempo leva o build?
 
