@@ -582,6 +582,23 @@ também, e não só a velocidade de cada ferramenta.
 
 ### Resultados
 
+**Tempo de build**
+
+| Fase | Maven |
+|---|---|
+| `cold` | 17,93 s |
+| `clean` | 2,75 s |
+| `noop` | 1,84 s |
+| `incremental` | 2,19 s |
+| Cache de pacotes (`~/.m2`) | 100,0 MB |
+| Artefato (`app.jar`) | 34,8 MB |
+| Bibliotecas de terceiros no jar | 72 |
+| Imagem final | 149 MB |
+
+Mediana de 3 rodadas em 17/12/2026 (Apple M5, Docker 29.9.3, container do SDK com 2 CPUs e 3 GB). O tamanho da imagem final é o do CI.
+
+**Carga (k6)**
+
 | Stack | req/s (mín–máx) | p50 | p95 | p99 (mín–máx) |
 |---|---|---|---|---|
 | Spring Boot 4 | 24.232 (23.018–26.433) | 0,54 ms | 2,73 ms | 64,83 ms (62,14–67,06) |
