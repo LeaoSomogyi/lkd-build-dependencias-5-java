@@ -194,6 +194,13 @@ curl -s -X PUT $BASE/api/products/$ID -H 'Content-Type: application/json' -H "X-
 curl -s -o /dev/null -w '%{http_code}\n' -X DELETE $BASE/api/products/$ID -H "X-Api-Key: $KEY"   # 204
 ```
 
+**Pelo IntelliJ (debug):** abra o projeto como Maven e rode a configuração compartilhada **Application**
+([`.run/Application.run.xml`](.run/Application.run.xml)). Ela executa antes o `mvn process-resources`, que gera os três arquivos
+que o app lê do classpath: `META-INF/build-info.properties` (vira o bean `BuildProperties`), o SBOM e o lock. O "Build" do
+IntelliJ não roda plugins do Maven, e sem esses arquivos o app cai com `BuildProperties ... could not be found`. Pela linha de
+comando, o equivalente é `mvn -pl api -am process-resources`.
+Precisa de um MongoDB em `localhost:27017` (`docker compose up -d mongo`).
+
 O mesmo roteiro, automatizado, está em [`scripts/smoke.sh`](scripts/smoke.sh) (idêntico ao do repo .NET):
 
 ```bash
@@ -425,6 +432,8 @@ Tamanhos no CI: camada `dependencies` 35,4 MB, camada `application` 139 kB. Imag
 
 ## 9. Pegadinhas
 
+0. **A IDE não gera os arquivos do build.** `build-info`, SBOM e lock nascem em plugins do Maven; rodar a classe `Application` direto
+   no IntelliJ sem `process-resources` falha por falta de `BuildProperties`. A configuração em `.run/` já cuida disso (seção 3).
 1. **`spring-boot-maven-plugin` no agregador quebra o `core`.** O `repackage` move as classes para `BOOT-INF/classes`, e o
    `api` deixa de enxergá-las. Ele fica só no módulo que vira aplicação.
 2. **`<resources>` no filho apaga os do pai.** O Maven **substitui** a lista, não soma. Declarar um `<resource>` para o lock

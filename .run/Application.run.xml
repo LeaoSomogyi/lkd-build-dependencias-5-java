@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Application" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <option name="ACTIVE_PROFILES" value="" />
+    <module name="api" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="br.com.leaosomogyi.lkd.builddependencias.LkdBuildDependenciasApplication" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+      <option name="RunConfigurationTask" enabled="true" run_configuration_name="Gerar metadados do build" run_configuration_type="MavenRunConfiguration" />
+    </method>
+  </configuration>
+</component>
